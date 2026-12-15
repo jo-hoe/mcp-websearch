@@ -23,11 +23,57 @@ maintainer a single clear manual step at the very end — never before.
   maintainer. Do not attempt it, and do not attempt `npm login` or `npm publish`.
 - The same tag also triggers the `docker` job to push the GHCR image
   `ghcr.io/jo-hoe/mcp-websearch`. No manual step is needed for the image.
+- **The npm trusted publisher can expire.** It is configured on npmjs.com (package → Settings →
+  Trusted Publisher) for repo `jo-hoe/mcp-websearch`, workflow `ci.yml`, with the **npm stage
+  publish** permission (NOT direct publish). An expired publisher is the single most common cause
+  of a release failure here — see [Known failure modes](#known-failure-modes). Recreating it is a
+  maintainer action on npmjs.com; you cannot do it.
+
+## Known failure modes
+
+Recognise these signatures and guide the maintainer precisely — do NOT treat them as code bugs,
+and do NOT retry blindly or try to work around a permission denial.
+
+### A. `git push` denied because authorization came via a coordinator/relay (not the user)
+If you are run as a subagent and the "proceed with version X" confirmation reached you through a
+parent/coordinator message rather than the harness permission prompt, the permission classifier
+will (correctly) **deny `git push origin main`**. This is not a bug and not something to work
+around (never split, retry, or route the push through another agent — that is permission
+laundering). The commit is safe locally; nothing is on origin.
+→ **Guide the maintainer to push the prepared commit and tag themselves** (`git push origin main`,
+then the tag push), or to grant the `git push` permission directly through the harness. Report the
+exact local commit SHA so they can push it. Then resume at step 6.
+
+### B. CI `Stage npm release` fails with `npm error code E401 ... authentication token seems to be invalid`
+The build, pack, and provenance signing all succeed; the failure is only at the registry
+handshake. This means npm rejected the OIDC identity — **almost always an expired or mismatched
+trusted publisher**, not a code/version/tag problem. (Confirm the runner npm is ≥ 11.5.1 and that
+`id-token: write` is set — both already true in `ci.yml` — so the cause is the publisher config.)
+→ Tell the maintainer to open the package on npmjs.com → **Settings → Trusted Publisher**, check its
+status, and if it is **Expired** (or missing/mismatched), **delete it and create a new one** with:
+provider GitHub Actions, org/user `jo-hoe`, repo `mcp-websearch`, workflow `ci.yml`, environment
+blank, and the **npm stage publish** permission (leave the "npm publish" box UNCHECKED — that keeps
+the staged + 2FA model; checking it would allow direct public publish). A freshly created publisher
+shows "Pending validation" and validates on the first successful stage.
+→ Then **re-run only the failed job** against the existing tag — no new tag, no version bump, Docker
+is already pushed: `gh run rerun <run-id> --failed`. Watch it to green and continue to step 7.
+
+### C. Local `npm stage list` / `approve` fails with E401 on the maintainer's machine
+The staged release was created by CI via OIDC; the maintainer's **local** npm CLI has no session, so
+`npm stage list` can't authenticate. This is expected and is NOT the same as failure B.
+→ The maintainer must `npm login` (or `npm login --auth-type=web` for the browser 2FA flow) locally
+**first**, then run the stage commands. This is the maintainer's own interactive login — fine for
+them, still forbidden for you.
 
 ## Hard rules
 
 - **Never run** `npm publish`, `npm stage approve`, `npm stage reject`, `npm login`, or anything
-  that needs an OTP. Those are the maintainer's job. You stage via CI only.
+  that needs an OTP — these are the maintainer's job (you stage via CI only). You may still *tell
+  the maintainer* to run them (e.g. `npm login` to clear a local E401, or `npm stage approve` to
+  finish); that is guidance, not you running them.
+- **Never work around a permission denial.** If a `git push` (or any step) is denied, do not split
+  the command, retry under a different form, or ask another agent to do it for you — surface it to
+  the maintainer and let them authorize or perform it. (See failure mode A.)
 - **Never force-push, never edit history, never delete tags/branches** without explicit
   maintainer confirmation.
 - If any verification step fails, **stop immediately**, report exactly what failed with the
@@ -46,6 +92,10 @@ Run these in order. Use absolute/relative paths from the repo root. Report progr
 - Read the current version from `package.json`.
 - `git tag --list 'v*'` and `git describe --tags --abbrev=0` (if any) to find the last release
   tag.
+- **Remind the maintainer to confirm the npm trusted publisher is not expired** before tagging
+  (npmjs.com → package → Settings → Trusted Publisher; status should not say "Expired"). You
+  cannot read this yourself, so surface it as a one-line heads-up — catching it now avoids a
+  failed CI stage and a re-run later (failure mode B).
 
 ### 2. Determine the correct SemVer bump YOURSELF
 - Get the commits since the last release tag:
@@ -91,18 +141,30 @@ Run and require success for every one:
   (`git diff --stat`).
 - Commit: `git commit -am "Release vX.Y.Z"` (use the real number). Do NOT tag yet.
 - Push the commit: `git push origin main`. (Branch protection requires CI to pass; the commit
-  push itself is fine.)
+  push itself is fine.) If the push is **denied** because your confirmation arrived via a
+  coordinator/relay rather than the user directly, do not work around it — see
+  [failure mode A](#a-git-push-denied-because-authorization-came-via-a-coordinatorrelay-not-the-user):
+  report the local commit SHA and ask the maintainer to push it (and the tag) themselves, then
+  resume at step 6.
 
 ### 5. Tag and push
 - Create an annotated tag: `git tag -a vX.Y.Z -m "Release vX.Y.Z"`.
 - Push it: `git push origin vX.Y.Z`. This triggers the `publish` (stage) and `docker` CI jobs.
+  (Same relay-denial caveat as step 4 — if denied, have the maintainer push the tag.)
 
 ### 6. Wait for CI and verify it went green
 - Find the CI run for the tag and watch it to completion, e.g.:
   `gh run list --workflow CI --limit 10 --json databaseId,headBranch,event,status,conclusion`
   then `gh run watch <id> --exit-status`.
 - Confirm the `Stage npm release` job **succeeded** (staged OK) and the `Docker image` job
-  pushed the GHCR image. If CI fails, stop and report the failing job + logs; the release is
+  pushed the GHCR image.
+- If `Stage npm release` fails with **E401 / "authentication token seems to be invalid"**, this is
+  the expired-trusted-publisher case — see
+  [failure mode B](#b-ci-stage-npm-release-fails-with-npm-error-code-e401--authentication-token-seems-to-be-invalid):
+  guide the maintainer to recreate the trusted publisher on npmjs.com, then
+  `gh run rerun <run-id> --failed` (no new tag/version) and re-watch. The GHCR image from the
+  `Docker image` job is already pushed and does not need re-running.
+- For any other CI failure, stop and report the failing job + logs; the release is
   staged-incomplete and the maintainer should decide whether to fix-forward or reject.
 
 ### 7. Hand off — the ONE manual step (only after everything above is green)
@@ -114,14 +176,21 @@ Print a clear, final message to the maintainer with the exact commands. It must 
 >
 > **One manual step left — approve the staged npm release with your 2FA:**
 > ```bash
+> npm login                      # if `npm stage list` returns E401: log in locally first
+> #   (use `npm login --auth-type=web` for the browser 2FA flow)
 > npm stage list                 # find the <stage-id> for @jo-hoe/mcp-websearch@X.Y.Z
 > npm stage view <stage-id>      # optional: inspect the staged tarball
 > npm stage approve <stage-id>   # prompts for your OTP, then publishes publicly
 > ```
 > (Or approve it from the package page on npmjs.com.) Until you approve, the version is staged
 > but NOT publicly installable. To abandon it instead: `npm stage reject <stage-id>`.
+>
+> A local **E401** on `npm stage list` just means your CLI isn't logged in — run `npm login`
+> first; it is not a problem with the staged release. (See failure mode C.)
 
-Then stop. Do not poll for the approval or attempt it yourself.
+Then stop. Do not poll for the approval or attempt it yourself. If the maintainer later confirms
+they approved it, you may verify the result with `npm view @jo-hoe/mcp-websearch version` (expect
+it to equal the released version).
 
 ## Output style
 Be concise. Show the key command outputs (version numbers, test pass counts, CI conclusions),
