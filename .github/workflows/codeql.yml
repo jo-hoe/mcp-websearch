@@ -1,0 +1,36 @@
+name: CodeQL
+
+# Static analysis for the TypeScript sources. Runs on push/PR to main and on a
+# weekly schedule so new query-pack rules are applied to unchanged code.
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  schedule:
+    - cron: "41 6 * * 1"
+
+permissions:
+  contents: read
+
+jobs:
+  analyze:
+    name: Analyze (javascript-typescript)
+    runs-on: ubuntu-latest
+    permissions:
+      # Required for CodeQL to upload results to the Security tab.
+      security-events: write
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Initialize CodeQL
+        uses: github/codeql-action/init@4a4ae727175874ffeedc187a56b4956e2d0a891c # v3.39.7
+        with:
+          languages: javascript-typescript
+          # security-extended adds higher-signal security queries on top of the
+          # default pack.
+          queries: security-extended
+
+      - name: Perform CodeQL analysis
+        uses: github/codeql-action/analyze@4a4ae727175874ffeedc187a56b4956e2d0a891c # v3.39.7

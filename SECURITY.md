@@ -93,10 +93,22 @@ sensitive data in error bodies, treat the tool's error text accordingly.
   is publicly installable. The trusted publisher grants the staged-publish permission only —
   direct `npm publish` is disabled — so a compromised workflow cannot publish to the public
   registry on its own.
+- `npm ci` runs with `--ignore-scripts` in CI and the Docker build. No dependency needs an
+  install-time lifecycle script (esbuild ships its platform binary as an optional dependency),
+  so install-time scripts are blocked as defense-in-depth against a malicious `postinstall` in
+  the dependency tree.
+- **Dependency scanning:** OSV-Scanner (`osv-scan.yml`) scans the committed lockfile against the
+  OSV database on every push/PR and weekly, so a newly disclosed CVE in an already-pinned
+  dependency is surfaced even without a dependency change.
+- **Static analysis:** CodeQL (`codeql.yml`) analyses the TypeScript sources with the
+  `security-extended` query pack on every push/PR and weekly.
+- **Supply-chain posture:** OpenSSF Scorecard (`scorecard.yml`) scores the repository weekly and
+  publishes results to the Security tab.
 - The Dependabot auto-merge workflow uses `pull_request_target` but does **not** check
   out or execute PR code; it only reads update metadata and enables GitHub auto-merge.
   Auto-merge still requires the CI checks to pass — **enable branch protection on `main`
-  requiring the CI `build` checks** so this gate is enforced.
+  requiring the CI `build` checks** so this gate is enforced. The workflow file carries a header
+  comment spelling out why the privileged trigger is safe and what must never be added to it.
 
 ## Reporting
 
