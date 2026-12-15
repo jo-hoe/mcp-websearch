@@ -2,7 +2,7 @@
 
 [![npm version](https://img.shields.io/npm/v/@jo-hoe/mcp-websearch.svg)](https://www.npmjs.com/package/@jo-hoe/mcp-websearch)
 [![npm downloads](https://img.shields.io/npm/dm/@jo-hoe/mcp-websearch.svg)](https://www.npmjs.com/package/@jo-hoe/mcp-websearch)
-[![install size](https://packagephobia.com/badge?p=@jo-hoe/mcp-websearch)](https://packagephobia.com/result?p=@jo-hoe/mcp-websearch)
+[![install size](https://img.shields.io/npm/unpacked-size/@jo-hoe/mcp-websearch.svg)](https://www.npmjs.com/package/@jo-hoe/mcp-websearch)
 [![node](https://img.shields.io/node/v/@jo-hoe/mcp-websearch.svg)](https://www.npmjs.com/package/@jo-hoe/mcp-websearch)
 [![types](https://img.shields.io/npm/types/@jo-hoe/mcp-websearch.svg)](https://www.npmjs.com/package/@jo-hoe/mcp-websearch)
 [![CI](https://github.com/jo-hoe/mcp-websearch/actions/workflows/ci.yml/badge.svg)](https://github.com/jo-hoe/mcp-websearch/actions/workflows/ci.yml)
