@@ -1,0 +1,28 @@
+name: Dependency vulnerability scan
+
+# Scans the committed lockfile against the OSV database on every push/PR and on a
+# weekly schedule (so a newly disclosed CVE in an already-pinned dependency is
+# surfaced even without a dependency change). Fails the job on a known vuln.
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  schedule:
+    # Weekly, offset off the hour to avoid the top-of-hour API rush.
+    - cron: "17 6 * * 1"
+
+permissions:
+  contents: read
+
+jobs:
+  osv-scan:
+    name: OSV-Scanner
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Run OSV-Scanner against the lockfile
+        uses: google/osv-scanner-action/osv-scanner-action@6bc832ee85d316ab9aeccf71929026841bd0e1ee # v2.7.1
+        with:
+          scan-args: |-
+            --lockfile=package-lock.json

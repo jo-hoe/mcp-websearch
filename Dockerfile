@@ -5,14 +5,16 @@ FROM node:24-bookworm-slim AS builder
 WORKDIR /app
 
 # Install dependencies against the lockfile first (better layer caching).
+# --ignore-scripts blocks install-time lifecycle scripts as defense-in-depth;
+# no dependency needs one (esbuild ships its binary as an optional dep).
 COPY package.json package-lock.json ./
-RUN npm ci
+RUN npm ci --ignore-scripts
 
 # Build the server, then drop dev dependencies so only runtime deps are copied.
 COPY tsconfig.json ./
 COPY src ./src
 RUN npm run build \
- && npm prune --omit=dev
+ && npm prune --omit=dev --ignore-scripts
 
 # ---- runtime: distroless, non-root, no shell ----
 # Pinned by digest for reproducibility; Dependabot bumps the digest.

@@ -66,7 +66,9 @@ Run these in order. Use absolute/relative paths from the repo root. Report progr
 
 ### 3. Full local verification (abort on any failure)
 Run and require success for every one:
-- `npm ci` (clean install against the lockfile)
+- `npm ci --ignore-scripts` (clean install against the lockfile; mirrors CI/Docker, which block
+  install-time lifecycle scripts)
+- `npm audit` → expect 0 vulnerabilities (CI's OSV-Scanner enforces the same gate)
 - `npm run lint`
 - `npm test`  (expect all tests passing, 0 fail)
 - `npm run build`

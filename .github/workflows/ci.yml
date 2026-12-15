@@ -21,7 +21,10 @@ jobs:
           # oxlint's native binding requires Node >= 20.
           node-version: 22
           cache: npm
-      - run: npm ci
+      # --ignore-scripts: no dependency needs an install-time lifecycle script
+      # (esbuild ships its binary as an optional dep), so block them as
+      # defense-in-depth against a malicious postinstall in the tree.
+      - run: npm ci --ignore-scripts
       - run: npm run lint
 
   test:
@@ -37,7 +40,7 @@ jobs:
         with:
           node-version: ${{ matrix.node-version }}
           cache: npm
-      - run: npm ci
+      - run: npm ci --ignore-scripts
       - run: npm test
       - run: npm run build
 
@@ -58,7 +61,7 @@ jobs:
           node-version: 24
           registry-url: https://registry.npmjs.org
           cache: npm
-      - run: npm ci
+      - run: npm ci --ignore-scripts
       - run: npm run build
       # No NODE_AUTH_TOKEN: the npm CLI auto-detects the GitHub OIDC environment
       # and authenticates via the trusted publisher configured on npmjs.com.
