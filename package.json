@@ -1,6 +1,6 @@
 {
   "name": "@jo-hoe/mcp-websearch",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Generic stdio MCP server exposing a web_search tool backed by any OpenAI-compatible /chat/completions endpoint.",
   "type": "module",
   "license": "MIT",
