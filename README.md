@@ -350,7 +350,7 @@ Set `SEARCH_API_MODE=chat` to use the Chat Completions path:
       "env": {
         "SEARCH_BASE_URL": "https://api.perplexity.ai",
         "SEARCH_API_KEY": "your-perplexity-key",
-        "SEARCH_MODEL": "sonar",
+        "SEARCH_MODEL": "sonar-pro",
         "SEARCH_API_MODE": "chat"
       }
     }
