@@ -13,17 +13,18 @@ Give your AI assistant live web search — no install, one config block.
 A lightweight **stdio [MCP](https://modelcontextprotocol.io) server** that adds a `web_search`
 tool to any MCP-compatible client (Claude Code, Claude Desktop, Cursor, VS Code, Cline, …).
 It forwards queries to **any OpenAI-compatible `/chat/completions` endpoint** and returns
-cited markdown answers. No hardcoded vendor — point it at Perplexity, OpenAI search models,
+cited markdown answers. No hardcoded vendor — point it at OpenAI, Perplexity,
 or your own backend.
 
 ---
 
 ## Quickstart (under 60 seconds)
 
-> **Concrete example using [Perplexity](https://www.perplexity.ai/settings/api).**
+> **Example using [OpenAI](https://platform.openai.com/api-keys).**
 > Replace the key and model for any other OpenAI-compatible search backend.
+> See [Alternative: Perplexity](#alternative-perplexity) for a Perplexity example.
 
-**1. Get a Perplexity API key** at <https://www.perplexity.ai/settings/api>.
+**1. Get an OpenAI API key** at <https://platform.openai.com/api-keys>.
 
 **2. Add this to your MCP config** (see [Client configuration](#client-configuration) for where each client's file lives):
 
@@ -34,9 +35,9 @@ or your own backend.
       "command": "npx",
       "args": ["-y", "@jo-hoe/mcp-websearch"],
       "env": {
-        "SEARCH_BASE_URL": "https://api.perplexity.ai",
-        "SEARCH_API_KEY": "your-perplexity-key",
-        "SEARCH_MODEL": "sonar"
+        "SEARCH_BASE_URL": "https://api.openai.com/v1",
+        "SEARCH_API_KEY": "your-openai-key",
+        "SEARCH_MODEL": "gpt-5-search-api"
       }
     }
   }
@@ -81,10 +82,10 @@ Find CVEs published this week for express.js (recency: week).
 Search only on developer.mozilla.org for the Fetch API AbortController docs.
 ```
 
-> **What to expect:** answer quality depends on your backend. Search-native models like
-> Perplexity `sonar` search live and return citations. Standard chat models (e.g. `gpt-4o`)
-> answer from training data only — stale and sourceless for this use case. See
-> [Choosing a backend](#choosing-a-backend).
+> **What to expect:** answer quality depends on your backend. Search-capable models like
+> OpenAI `gpt-5-search-api` or Perplexity `sonar` search live and return citations. Standard
+> chat models (e.g. `gpt-4o`) answer from training data only — stale and sourceless for this
+> use case. See [Choosing a backend](#choosing-a-backend).
 
 ---
 
@@ -92,7 +93,7 @@ Search only on developer.mozilla.org for the Fetch API AbortController docs.
 
 | Variable               | Required | Description                                                                   |
 | ---------------------- | -------- | ----------------------------------------------------------------------------- |
-| `SEARCH_BASE_URL`      | **yes**  | Base URL of the OpenAI-compatible API (e.g. `https://api.perplexity.ai`).     |
+| `SEARCH_BASE_URL`      | **yes**  | Base URL of the OpenAI-compatible API (e.g. `https://api.openai.com/v1`).     |
 | `SEARCH_API_KEY`       | **yes**  | Bearer token sent as `Authorization: Bearer <key>`.                           |
 | `SEARCH_MODEL`         | no*      | Default model name. \*Required unless every call passes a `model` argument.   |
 | `SEARCH_SYSTEM_PROMPT` | no       | Overrides the built-in concise-answer system prompt.                          |
@@ -124,9 +125,9 @@ Add to `.mcp.json` in your project root (or `~/.claude/mcp.json` for global conf
       "command": "npx",
       "args": ["-y", "@jo-hoe/mcp-websearch"],
       "env": {
-        "SEARCH_BASE_URL": "https://api.perplexity.ai",
+        "SEARCH_BASE_URL": "https://api.openai.com/v1",
         "SEARCH_API_KEY": "${SEARCH_API_KEY}",
-        "SEARCH_MODEL": "sonar"
+        "SEARCH_MODEL": "gpt-5-search-api"
       }
     }
   }
@@ -147,9 +148,9 @@ Edit `claude_desktop_config.json`:
       "command": "npx",
       "args": ["-y", "@jo-hoe/mcp-websearch"],
       "env": {
-        "SEARCH_BASE_URL": "https://api.perplexity.ai",
+        "SEARCH_BASE_URL": "https://api.openai.com/v1",
         "SEARCH_API_KEY": "your-api-key",
-        "SEARCH_MODEL": "sonar"
+        "SEARCH_MODEL": "gpt-5-search-api"
       }
     }
   }
@@ -170,9 +171,9 @@ Edit `~/.cursor/mcp.json` (global) or `.cursor/mcp.json` (workspace):
       "command": "npx",
       "args": ["-y", "@jo-hoe/mcp-websearch"],
       "env": {
-        "SEARCH_BASE_URL": "https://api.perplexity.ai",
+        "SEARCH_BASE_URL": "https://api.openai.com/v1",
         "SEARCH_API_KEY": "${env:SEARCH_API_KEY}",
-        "SEARCH_MODEL": "sonar"
+        "SEARCH_MODEL": "gpt-5-search-api"
       }
     }
   }
@@ -190,9 +191,9 @@ Add to `.mcp.json` in your workspace root, or to the user-level `mcp-config.json
       "command": "npx",
       "args": ["-y", "@jo-hoe/mcp-websearch"],
       "env": {
-        "SEARCH_BASE_URL": "https://api.perplexity.ai",
+        "SEARCH_BASE_URL": "https://api.openai.com/v1",
         "SEARCH_API_KEY": "${input:search-api-key}",
-        "SEARCH_MODEL": "sonar"
+        "SEARCH_MODEL": "gpt-5-search-api"
       }
     }
   }
@@ -210,9 +211,9 @@ explicit `"type": "stdio"`:
       "command": "npx",
       "args": ["-y", "@jo-hoe/mcp-websearch"],
       "env": {
-        "SEARCH_BASE_URL": "https://api.perplexity.ai",
+        "SEARCH_BASE_URL": "https://api.openai.com/v1",
         "SEARCH_API_KEY": "${input:search-api-key}",
-        "SEARCH_MODEL": "sonar"
+        "SEARCH_MODEL": "gpt-5-search-api"
       }
     }
   }
@@ -230,9 +231,9 @@ Add to Cline's MCP settings (`cline_mcp_settings.json`):
       "command": "npx",
       "args": ["-y", "@jo-hoe/mcp-websearch"],
       "env": {
-        "SEARCH_BASE_URL": "https://api.perplexity.ai",
+        "SEARCH_BASE_URL": "https://api.openai.com/v1",
         "SEARCH_API_KEY": "${env:SEARCH_API_KEY}",
-        "SEARCH_MODEL": "sonar"
+        "SEARCH_MODEL": "gpt-5-search-api"
       }
     }
   }
@@ -247,9 +248,9 @@ A distroless image is published to the GitHub Container Registry. Run it interac
 
 ```bash
 docker run -i --rm \
-  -e SEARCH_BASE_URL=https://api.perplexity.ai \
+  -e SEARCH_BASE_URL=https://api.openai.com/v1 \
   -e SEARCH_API_KEY="$SEARCH_API_KEY" \
-  -e SEARCH_MODEL=sonar \
+  -e SEARCH_MODEL=gpt-5-search-api \
   ghcr.io/jo-hoe/mcp-websearch
 ```
 
@@ -268,9 +269,9 @@ Or launch it from an MCP client config:
         "ghcr.io/jo-hoe/mcp-websearch"
       ],
       "env": {
-        "SEARCH_BASE_URL": "https://api.perplexity.ai",
+        "SEARCH_BASE_URL": "https://api.openai.com/v1",
         "SEARCH_API_KEY": "${SEARCH_API_KEY}",
-        "SEARCH_MODEL": "sonar"
+        "SEARCH_MODEL": "gpt-5-search-api"
       }
     }
   }
@@ -304,9 +305,9 @@ Then reference the built entry directly in your client config:
       "command": "node",
       "args": ["/absolute/path/to/mcp-websearch/dist/index.js"],
       "env": {
-        "SEARCH_BASE_URL": "https://api.perplexity.ai",
+        "SEARCH_BASE_URL": "https://api.openai.com/v1",
         "SEARCH_API_KEY": "${SEARCH_API_KEY}",
-        "SEARCH_MODEL": "sonar"
+        "SEARCH_MODEL": "gpt-5-search-api"
       }
     }
   }
@@ -320,14 +321,39 @@ Then reference the built entry directly in your client config:
 The answer quality depends entirely on whether the backend model searches the web.
 This server only forwards the query and formats whatever comes back.
 
-| Backend type | Result |
-|---|---|
-| **Search-native** (e.g. Perplexity `sonar`, `sonar-pro`) | Live results with citations ✅ |
-| **OpenAI search models** (e.g. `gpt-4o-search-preview`) | Live results, but uses OpenAI's search endpoint shape — test for compatibility |
-| **Standard chat models** (e.g. `gpt-4o`) | Training data only — stale, no citations ❌ |
+| Backend | Base URL | Model | Live search |
+|---|---|---|---|
+| **OpenAI** (default) | `https://api.openai.com/v1` | `gpt-5-search-api` | ✅ |
+| **Perplexity** | `https://api.perplexity.ai` | `sonar`, `sonar-pro` | ✅ |
+| Standard chat model (e.g. `gpt-4o`) | any | any | ❌ training data only |
 
 Point this server at a backend whose model performs retrieval, or you get a plain,
 uncited answer from training data.
+
+## Alternative: Perplexity
+
+[Perplexity](https://www.perplexity.ai/settings/api) is a search-native alternative.
+Its `sonar` and `sonar-pro` models return citations out of the box and support the
+`recency` and `domains` tool parameters via `search_recency_filter` and
+`search_domain_filter`.
+
+```json
+{
+  "mcpServers": {
+    "web-search": {
+      "command": "npx",
+      "args": ["-y", "@jo-hoe/mcp-websearch"],
+      "env": {
+        "SEARCH_BASE_URL": "https://api.perplexity.ai",
+        "SEARCH_API_KEY": "your-perplexity-key",
+        "SEARCH_MODEL": "sonar"
+      }
+    }
+  }
+}
+```
+
+Get a Perplexity API key at <https://www.perplexity.ai/settings/api>.
 
 ---
 
