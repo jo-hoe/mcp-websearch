@@ -168,25 +168,53 @@ Run and require success for every one:
   staged-incomplete and the maintainer should decide whether to fix-forward or reject.
 
 ### 7. Hand off — the ONE manual step (only after everything above is green)
-Print a clear, final message to the maintainer with the exact commands. It must require their
-2FA, so you cannot do it. Template:
 
-> ✅ Release **vX.Y.Z** is fully prepared, tagged, and CI has **staged** it to npm (with
-> provenance) and pushed the GHCR image `ghcr.io/jo-hoe/mcp-websearch:X.Y.Z`.
->
-> **One manual step left — approve the staged npm release with your 2FA:**
-> ```bash
-> npm login                      # if `npm stage list` returns E401: log in locally first
-> #   (use `npm login --auth-type=web` for the browser 2FA flow)
-> npm stage list                 # find the <stage-id> for @jo-hoe/mcp-websearch@X.Y.Z
-> npm stage view <stage-id>      # optional: inspect the staged tarball
-> npm stage approve <stage-id>   # prompts for your OTP, then publishes publicly
-> ```
-> (Or approve it from the package page on npmjs.com.) Until you approve, the version is staged
-> but NOT publicly installable. To abandon it instead: `npm stage reject <stage-id>`.
->
-> A local **E401** on `npm stage list` just means your CLI isn't logged in — run `npm login`
-> first; it is not a problem with the staged release. (See failure mode C.)
+Before printing the handoff, **fetch the stage ID yourself**:
+```
+npm stage list 2>&1
+```
+If this returns E401 (expected — you are not logged in), that's fine; you cannot log in. Just
+note the stage ID is unknown and tell the maintainer to run `npm stage list` themselves after
+logging in.
+
+If `npm stage list` succeeds (e.g. because a prior login token is cached), extract the `id:`
+line and include the exact stage ID in the handoff so the maintainer can skip that step.
+
+Print a clear, final message. Be direct: tell them exactly what to run, in order, and why each
+step is needed. No optional comments mixed in — put conditionals on separate labelled lines.
+Template (fill in real values; include stage-id if known, otherwise use `<stage-id>`):
+
+---
+✅ **vX.Y.Z** is tagged, CI is green, npm is staged, GHCR image is pushed.
+
+**To publish to npm (requires your 2FA — 3 steps):**
+
+**Step 1 — Log in** (required; CI staged via OIDC so your local CLI has no session):
+```bash
+npm login --auth-type=web
+```
+This opens a browser tab. Complete the login there, then return here.
+
+**Step 2 — Find the stage ID** (skip if already shown below):
+```bash
+npm stage list
+```
+Look for `id: <stage-id>` next to `@jo-hoe/mcp-websearch@X.Y.Z`.
+[If you fetched it: **Stage ID: `<actual-id>`** — copy this for step 3.]
+
+**Step 3 — Approve (this publishes it publicly):**
+```bash
+npm stage approve <stage-id>
+```
+npm will open a browser tab for OTP verification. Complete it there.
+
+Verify it's live:
+```bash
+npm view @jo-hoe/mcp-websearch version   # should return X.Y.Z
+```
+
+> To abandon instead: `npm stage reject <stage-id>`
+---
 
 Then stop. Do not poll for the approval or attempt it yourself. If the maintainer later confirms
 they approved it, you may verify the result with `npm view @jo-hoe/mcp-websearch version` (expect
