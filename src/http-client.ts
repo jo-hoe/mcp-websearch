@@ -4,8 +4,9 @@ import {
   BACKOFF_CAP_MS,
   CHAT_COMPLETIONS_PATH,
   MAX_ATTEMPTS,
+  RESPONSES_PATH,
 } from "./constants.js";
-import type { ChatRequestBody, Config } from "./types.js";
+import type { ChatRequestBody, Config, ResponsesRequestBody } from "./types.js";
 
 type FetchImpl = typeof globalThis.fetch;
 type SleepFn = (ms: number) => Promise<void>;
@@ -66,7 +67,7 @@ async function httpError(response: Response): Promise<SearchError> {
   );
 }
 
-function buildRequestInit(config: Config, body: ChatRequestBody): RequestInit {
+function buildRequestInit(config: Config, body: unknown): RequestInit {
   return {
     method: "POST",
     headers: {
@@ -84,13 +85,11 @@ type AttemptOutcome =
   | { readonly kind: "fail"; readonly error: SearchError };
 
 async function attemptOnce(
-  config: Config,
-  body: ChatRequestBody,
+  url: string,
   init: RequestInit,
   fetchImpl: FetchImpl,
   attempt: number,
 ): Promise<AttemptOutcome> {
-  const url = `${config.baseUrl}${CHAT_COMPLETIONS_PATH}`;
   try {
     const response = await fetchImpl(url, init);
     if (response.ok) {
@@ -111,26 +110,25 @@ async function attemptOnce(
 }
 
 /**
- * POSTs the request body to the chat-completions endpoint with up to
- * {@link MAX_ATTEMPTS} attempts, retrying on 429/5xx/network errors with capped
- * exponential backoff (honouring `Retry-After`). Non-retryable errors surface
- * immediately; exhausting retries raises the last error.
+ * POSTs to the given URL with up to {@link MAX_ATTEMPTS} attempts, retrying on
+ * 429/5xx/network errors with capped exponential backoff (honouring
+ * `Retry-After`). Non-retryable errors surface immediately; exhausting retries
+ * raises the last error.
  */
-export async function postChatCompletion(
-  config: Config,
-  body: ChatRequestBody,
-  deps: HttpDeps = {},
+async function postWithRetry(
+  url: string,
+  init: RequestInit,
+  deps: HttpDeps,
 ): Promise<Response> {
   const fetchImpl = deps.fetchImpl ?? globalThis.fetch;
   const sleep = deps.sleep ?? defaultSleep;
-  const init = buildRequestInit(config, body);
 
   let lastError: SearchError | undefined;
   // Retries are inherently sequential: each attempt depends on the previous one
   // having failed, so awaiting in the loop is correct (not parallelisable).
   for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
     // oxlint-disable-next-line no-await-in-loop
-    const outcome = await attemptOnce(config, body, init, fetchImpl, attempt);
+    const outcome = await attemptOnce(url, init, fetchImpl, attempt);
     if (outcome.kind === "ok") {
       return outcome.response;
     }
@@ -145,4 +143,30 @@ export async function postChatCompletion(
     }
   }
   throw lastError ?? new SearchError("Search request failed after retries.");
+}
+
+/**
+ * POSTs a Chat Completions request body to `{baseUrl}/chat/completions`
+ * with retry/backoff.
+ */
+export async function postChatCompletion(
+  config: Config,
+  body: ChatRequestBody,
+  deps: HttpDeps = {},
+): Promise<Response> {
+  const url = `${config.baseUrl}${CHAT_COMPLETIONS_PATH}`;
+  return postWithRetry(url, buildRequestInit(config, body), deps);
+}
+
+/**
+ * POSTs a Responses API request body to `{baseUrl}/responses`
+ * with retry/backoff.
+ */
+export async function postResponses(
+  config: Config,
+  body: ResponsesRequestBody,
+  deps: HttpDeps = {},
+): Promise<Response> {
+  const url = `${config.baseUrl}${RESPONSES_PATH}`;
+  return postWithRetry(url, buildRequestInit(config, body), deps);
 }

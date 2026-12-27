@@ -1,8 +1,9 @@
 {
   "name": "@jo-hoe/mcp-websearch",
   "version": "0.1.1",
-  "description": "Generic stdio MCP server exposing a web_search tool backed by any OpenAI-compatible /chat/completions endpoint.",
+  "description": "stdio MCP server exposing a web_search tool — uses OpenAI Responses API by default, with Chat Completions mode for Perplexity and other OpenAI-compatible backends.",
   "type": "module",
+  "types": "dist/index.d.ts",
   "license": "MIT",
   "repository": {
     "type": "git",

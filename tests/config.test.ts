@@ -50,4 +50,30 @@ describe("config", () => {
     const config = loadConfig({ ...BASE, [ENV.baseUrl]: "https://api.example.test/v1/" });
     assert.equal(config.baseUrl, "https://api.example.test/v1");
   });
+
+  it("SEARCH_API_MODE=responses sets apiMode to 'responses'", () => {
+    const config = loadConfig({ ...BASE, [ENV.apiMode]: "responses" });
+    assert.equal(config.apiMode, "responses");
+  });
+
+  it("SEARCH_API_MODE=chat sets apiMode to 'chat'", () => {
+    const config = loadConfig({ ...BASE, [ENV.apiMode]: "chat" });
+    assert.equal(config.apiMode, "chat");
+  });
+
+  it("absent SEARCH_API_MODE leaves apiMode undefined (defaults to 'responses' at runtime)", () => {
+    const config = loadConfig({ ...BASE });
+    assert.equal(config.apiMode, undefined);
+  });
+
+  it("an invalid SEARCH_API_MODE raises a clear ConfigError", () => {
+    assert.throws(
+      () => loadConfig({ ...BASE, [ENV.apiMode]: "invalid" }),
+      (error: unknown) => {
+        assert.ok(error instanceof ConfigError);
+        assert.match(error.message, /SEARCH_API_MODE/);
+        return true;
+      },
+    );
+  });
 });

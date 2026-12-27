@@ -1,6 +1,6 @@
 import { ConfigError } from "./errors.js";
 import { DEFAULT_SYSTEM_PROMPT } from "./constants.js";
-import type { Config } from "./types.js";
+import type { ApiMode, Config } from "./types.js";
 
 /** Environment variable names. Generic — no vendor baked in. */
 export const ENV = {
@@ -8,6 +8,7 @@ export const ENV = {
   apiKey: "SEARCH_API_KEY",
   model: "SEARCH_MODEL",
   systemPrompt: "SEARCH_SYSTEM_PROMPT",
+  apiMode: "SEARCH_API_MODE",
 } as const;
 
 type Env = Record<string, string | undefined>;
@@ -27,6 +28,18 @@ function optionalValue(env: Env, name: string): string | undefined {
   return value ? value : undefined;
 }
 
+function parseApiMode(raw: string | undefined): ApiMode | undefined {
+  if (raw === undefined) {
+    return undefined;
+  }
+  if (raw === "responses" || raw === "chat") {
+    return raw;
+  }
+  throw new ConfigError(
+    `Invalid value for ${ENV.apiMode}: "${raw}". Must be "responses" or "chat".`,
+  );
+}
+
 /**
  * Builds the resolved {@link Config} from the given environment.
  *
@@ -34,14 +47,22 @@ function optionalValue(env: Env, name: string): string | undefined {
  * {@link ConfigError} naming the variable. `model` is optional here — the
  * absence of both a default model and a per-call override is validated later,
  * at request-build time, so a per-call `model` can still satisfy it.
+ *
+ * `SEARCH_API_MODE` defaults to `"responses"` when absent; set to `"chat"`
+ * for Perplexity and other OpenAI-compatible `/chat/completions` backends.
  */
 export function loadConfig(env: Env = process.env): Config {
   const baseUrl = requireValue(env, ENV.baseUrl).replace(/\/+$/, "");
   const apiKey = requireValue(env, ENV.apiKey);
   const defaultModel = optionalValue(env, ENV.model);
   const systemPrompt = optionalValue(env, ENV.systemPrompt) ?? DEFAULT_SYSTEM_PROMPT;
+  const apiMode = parseApiMode(optionalValue(env, ENV.apiMode));
 
-  return defaultModel === undefined
-    ? { baseUrl, apiKey, systemPrompt }
-    : { baseUrl, apiKey, systemPrompt, defaultModel };
+  return {
+    baseUrl,
+    apiKey,
+    systemPrompt,
+    ...(defaultModel !== undefined ? { defaultModel } : {}),
+    ...(apiMode !== undefined ? { apiMode } : {}),
+  };
 }

@@ -9,6 +9,15 @@ export const TEST_CONFIG: Config = {
   apiKey: "test-key-123",
   defaultModel: "test-model",
   systemPrompt: "You are a test assistant.",
+  apiMode: "chat",
+};
+
+export const TEST_CONFIG_RESPONSES: Config = {
+  baseUrl: "https://api.example.test/v1",
+  apiKey: "test-key-123",
+  defaultModel: "test-model",
+  systemPrompt: "You are a test assistant.",
+  apiMode: "responses",
 };
 
 /** Builds a Response-like object for a stubbed fetch. */

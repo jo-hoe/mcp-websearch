@@ -18,3 +18,4 @@ export const BACKOFF_BASE_MS = 500;
 export const BACKOFF_CAP_MS = 8000;
 
 export const CHAT_COMPLETIONS_PATH = "/chat/completions";
+export const RESPONSES_PATH = "/responses";

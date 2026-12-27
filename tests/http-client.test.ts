@@ -1,16 +1,17 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 
-import { postChatCompletion } from "../src/http-client.js";
+import { postChatCompletion, postResponses } from "../src/http-client.js";
 import { SearchError } from "../src/errors.js";
 import {
   TEST_CONFIG,
+  TEST_CONFIG_RESPONSES,
   jsonResponse,
   textResponse,
   stubFetch,
   noSleep,
 } from "./helpers.js";
-import type { ChatRequestBody } from "../src/types.js";
+import type { ChatRequestBody, ResponsesRequestBody } from "../src/types.js";
 
 const BODY: ChatRequestBody = {
   model: "test-model",
@@ -156,5 +157,62 @@ describe("http-client", () => {
 
     // base 500ms * 2^attempt → 500 then 1000.
     assert.deepEqual(delays, [500, 1000]);
+  });
+});
+
+describe("http-client (postResponses)", () => {
+  const RESPONSES_BODY: ResponsesRequestBody = {
+    model: "test-model",
+    input: "q",
+    tools: [{ type: "web_search" }],
+  };
+
+  it("POSTs to {baseUrl}/responses with bearer auth and JSON content-type", async () => {
+    const stub = stubFetch([jsonResponse({ output: [] })]);
+
+    await postResponses(TEST_CONFIG_RESPONSES, RESPONSES_BODY, {
+      fetchImpl: stub.fetchImpl,
+      sleep: noSleep,
+    });
+
+    const call = stub.calls[0];
+    assert.ok(call);
+    assert.equal(call.url, "https://api.example.test/v1/responses");
+    assert.equal(call.init?.method, "POST");
+    const headers = call.init?.headers as Record<string, string>;
+    assert.equal(headers.Authorization, "Bearer test-key-123");
+    assert.equal(headers["Content-Type"], "application/json");
+  });
+
+  it("a transient 500 followed by success returns the success", async () => {
+    const stub = stubFetch([
+      textResponse("boom", { status: 500 }),
+      jsonResponse({ output: [] }),
+    ]);
+
+    const response = await postResponses(TEST_CONFIG_RESPONSES, RESPONSES_BODY, {
+      fetchImpl: stub.fetchImpl,
+      sleep: noSleep,
+    });
+
+    assert.equal(response.status, 200);
+    assert.equal(stub.calls.length, 2);
+  });
+
+  it("a non-retryable 4xx is surfaced immediately", async () => {
+    const stub = stubFetch([textResponse("bad request", { status: 400 })]);
+
+    await assert.rejects(
+      () => postResponses(TEST_CONFIG_RESPONSES, RESPONSES_BODY, {
+        fetchImpl: stub.fetchImpl,
+        sleep: noSleep,
+      }),
+      (error: unknown) => {
+        assert.ok(error instanceof SearchError);
+        assert.match(error.message, /400/);
+        return true;
+      },
+    );
+    assert.equal(stub.calls.length, 1);
   });
 });

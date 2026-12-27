@@ -1,6 +1,12 @@
 import { ConfigError } from "./errors.js";
 import { ENV } from "./config.js";
-import type { ChatRequestBody, Config, SearchInput } from "./types.js";
+import type {
+  ChatRequestBody,
+  Config,
+  ResponsesRequestBody,
+  ResponsesWebSearchTool,
+  SearchInput,
+} from "./types.js";
 
 /**
  * Resolves the model for this call: per-call override wins, else the configured
@@ -43,6 +49,38 @@ export function buildRequestBody(
       : {}),
     ...(input.domains !== undefined
       ? { search_domain_filter: input.domains }
+      : {}),
+  };
+}
+
+/**
+ * Builds the JSON body for `{baseUrl}/responses` (OpenAI Responses API).
+ *
+ * Key differences from Chat Completions:
+ * - `input` is a plain string (not a messages array)
+ * - `instructions` carries the system prompt
+ * - `tools` declares the web_search tool; domain filtering goes in `filters`
+ * - `max_output_tokens` replaces `max_tokens`
+ * - `recency` has no equivalent in the Responses API and is silently omitted
+ */
+export function buildResponsesRequestBody(
+  config: Config,
+  input: SearchInput,
+): ResponsesRequestBody {
+  const tool: ResponsesWebSearchTool = {
+    type: "web_search",
+    ...(input.domains !== undefined
+      ? { filters: { allowed_domains: input.domains } }
+      : {}),
+  };
+
+  return {
+    model: resolveModel(config, input),
+    input: input.query,
+    instructions: config.systemPrompt,
+    tools: [tool],
+    ...(input.max_tokens !== undefined
+      ? { max_output_tokens: input.max_tokens }
       : {}),
   };
 }

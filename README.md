@@ -12,9 +12,8 @@ Give your AI assistant live web search — no install, one config block.
 
 A lightweight **stdio [MCP](https://modelcontextprotocol.io) server** that adds a `web_search`
 tool to any MCP-compatible client (Claude Code, Claude Desktop, Cursor, VS Code, Cline, …).
-It forwards queries to **any OpenAI-compatible `/chat/completions` endpoint** and returns
-cited markdown answers. No hardcoded vendor — point it at OpenAI, Perplexity,
-or your own backend.
+Uses the **OpenAI Responses API** by default; set `SEARCH_API_MODE=chat` for Perplexity
+and other OpenAI-compatible backends.
 
 ---
 
@@ -44,6 +43,9 @@ or your own backend.
 }
 ```
 
+> `SEARCH_API_MODE` defaults to `"responses"` (OpenAI Responses API), so you don't need to set it for OpenAI.
+> For Perplexity and other OpenAI-compatible backends, add `"SEARCH_API_MODE": "chat"` — see [Alternative: Perplexity](#alternative-perplexity).
+
 **3. Restart your client** and ask something like:
 
 > *"Search the web for the latest Node.js LTS release notes."*
@@ -60,7 +62,7 @@ The server launches on demand via `npx` — no prior install needed.
 | ------------ | ---------------------------------------- | -------- | --------------------------------------------------------- |
 | `query`      | `string`                                 | **yes**  | The search query.                                         |
 | `max_tokens` | `integer`                                | no       | Cap on the length of the generated answer.                |
-| `recency`    | `"day" \| "week" \| "month" \| "year"`   | no       | Restrict results to the given recency window.             |
+| `recency`    | `"day" \| "week" \| "month" \| "year"`   | no       | Restrict results to the given recency window. **Chat mode only** — silently ignored in Responses API mode. |
 | `domains`    | `string[]`                               | no       | Restrict results to these domains only.                   |
 | `model`      | `string`                                 | no       | Per-call model override (overrides `SEARCH_MODEL` env var). |
 
@@ -96,6 +98,7 @@ Search only on developer.mozilla.org for the Fetch API AbortController docs.
 | `SEARCH_BASE_URL`      | **yes**  | Base URL of the OpenAI-compatible API (e.g. `https://api.openai.com/v1`).     |
 | `SEARCH_API_KEY`       | **yes**  | Bearer token sent as `Authorization: Bearer <key>`.                           |
 | `SEARCH_MODEL`         | no*      | Default model name. \*Required unless every call passes a `model` argument.   |
+| `SEARCH_API_MODE`      | no       | `"responses"` (default) for OpenAI Responses API; `"chat"` for Chat Completions (Perplexity, etc.). |
 | `SEARCH_SYSTEM_PROMPT` | no       | Overrides the built-in concise-answer system prompt.                          |
 
 If `SEARCH_API_KEY` or `SEARCH_BASE_URL` is missing, the tool raises a clear error naming
@@ -321,21 +324,22 @@ Then reference the built entry directly in your client config:
 The answer quality depends entirely on whether the backend model searches the web.
 This server only forwards the query and formats whatever comes back.
 
-| Backend | Base URL | Model | Live search |
-|---|---|---|---|
-| **OpenAI** (default) | `https://api.openai.com/v1` | `gpt-5-search-api` | ✅ |
-| **Perplexity** | `https://api.perplexity.ai` | `sonar`, `sonar-pro` | ✅ |
-| Standard chat model (e.g. `gpt-4o`) | any | any | ❌ training data only |
+| Backend | Base URL | Model | `SEARCH_API_MODE` | Live search |
+|---|---|---|---|---|
+| **OpenAI** (default) | `https://api.openai.com/v1` | `gpt-5-search-api` | `responses` (default) | ✅ |
+| **Perplexity** | `https://api.perplexity.ai` | `sonar`, `sonar-pro` | `chat` | ✅ |
+| Standard chat model (e.g. `gpt-4o`) | any | any | `chat` | ❌ training data only |
 
 Point this server at a backend whose model performs retrieval, or you get a plain,
 uncited answer from training data.
 
 ## Alternative: Perplexity
 
-[Perplexity](https://www.perplexity.ai/settings/api) is a search-native alternative.
-Its `sonar` and `sonar-pro` models return citations out of the box and support the
-`recency` and `domains` tool parameters via `search_recency_filter` and
-`search_domain_filter`.
+[Perplexity](https://www.perplexity.ai/settings/api) is a search-native alternative using the
+Chat Completions protocol. Its `sonar` and `sonar-pro` models return citations out of the box
+and support the `recency` and `domains` tool parameters.
+
+Set `SEARCH_API_MODE=chat` to use the Chat Completions path:
 
 ```json
 {
@@ -346,7 +350,8 @@ Its `sonar` and `sonar-pro` models return citations out of the box and support t
       "env": {
         "SEARCH_BASE_URL": "https://api.perplexity.ai",
         "SEARCH_API_KEY": "your-perplexity-key",
-        "SEARCH_MODEL": "sonar"
+        "SEARCH_MODEL": "sonar",
+        "SEARCH_API_MODE": "chat"
       }
     }
   }
@@ -363,10 +368,12 @@ Get a Perplexity API key at <https://www.perplexity.ai/settings/api>.
 - **Retry / backoff:** up to 3 attempts on HTTP 429, any 5xx, and network/timeout errors,
   with capped exponential backoff (honours a parseable `Retry-After` header). Other 4xx
   errors are surfaced immediately and not retried.
-- **Citations:** rendered from whichever shape the backend returns — structured
+- **Citations (Responses API mode):** extracted from `url_citation` annotations on `output_text`
+  items in the `output[]` array. Each annotation with a safe web URL becomes a source entry.
+- **Citations (Chat mode):** rendered from whichever shape the backend returns — structured
   `message.extensions.citations`, plain `response.citations` url strings (inline `[n]`
   markers are rewritten to `[[n](url)]`), or neither (raw answer, empty citation list).
-  Marker rewriting is whole-integer safe: rewriting `[1]` never corrupts `[10]` or `[11]`.
+- **`recency` parameter:** supported in Chat mode only — silently omitted in Responses API mode.
 - **Result size:** controlled by `max_tokens` and your backend's limits — no server-side cap.
 - **Access:** read-only (`readOnlyHint: true`). The tool never writes to any resource.
 
@@ -377,9 +384,9 @@ For the request-flow, retry, and citation-interpretation diagrams see
 
 ## How it works
 
-The `web_search` tool builds a `/chat/completions` request (omitting any optional
-parameter you didn't pass), POSTs it to your configured backend with retry, interprets
-the completion into citations, and returns markdown + structured content + usage metadata.
+The `web_search` tool builds the appropriate request body for the configured API mode
+(Responses API or Chat Completions), POSTs it to your backend with retry/backoff, interprets
+the response into citations, and returns markdown + structured content + usage metadata.
 
 ---
 

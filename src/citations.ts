@@ -4,6 +4,7 @@ import type {
   ChatCompletionResponse,
   Citation,
   InterpretedAnswer,
+  ResponsesResponse,
 } from "./types.js";
 
 /** Matches a whole bracketed integer marker, e.g. `[1]` or `[10]`. */
@@ -157,4 +158,92 @@ export function interpretResponse(
     interpretStructured(answer, response) ??
     interpretPlainUrls(answer, response) ?? { answer, citations: [] }
   );
+}
+
+// ---------------------------------------------------------------------------
+// OpenAI Responses API citation interpretation
+// ---------------------------------------------------------------------------
+
+/**
+ * Extracts `url_citation` annotations from a Responses API response.
+ *
+ * The Responses API surfaces citations as `annotations` on `output_text`
+ * content items — no inline `[n]` markers to rewrite. Each annotation with
+ * `type === "url_citation"` and a safe web URL becomes a `Citation`.
+ */
+function parseResponsesAnnotations(annotations: unknown): Citation[] {
+  if (!Array.isArray(annotations)) {
+    return [];
+  }
+  const citations: Citation[] = [];
+  for (const ann of annotations) {
+    if (!isRecord(ann) || ann.type !== "url_citation") {
+      continue;
+    }
+    const url = asString(ann.url);
+    if (!url || safeLinkTarget(url) === undefined) {
+      continue;
+    }
+    const title = asString(ann.title);
+    citations.push(title === undefined ? { url } : { url, title });
+  }
+  return citations;
+}
+
+/**
+ * Interprets an OpenAI Responses API response into an answer + citations.
+ *
+ * Traverses `output[]` looking for the assistant `message` item, then
+ * collects `output_text` content items. Answer text is joined; citations come
+ * from `url_citation` annotations. When no citations are present the raw
+ * answer is returned with an empty citation list.
+ */
+export function interpretResponsesResponse(
+  response: ResponsesResponse,
+): InterpretedAnswer {
+  const output = response.output;
+  if (!Array.isArray(output)) {
+    return { answer: "", citations: [] };
+  }
+
+  const textParts: string[] = [];
+  const citations: Citation[] = [];
+
+  for (const item of output) {
+    collectFromMessageItem(item, textParts, citations);
+  }
+
+  const answer = textParts.join("\n\n");
+  if (citations.length === 0) {
+    return { answer, citations: [] };
+  }
+  return {
+    answer: withSources(answer, renderStructuredSources(citations)),
+    citations,
+  };
+}
+
+/** Collects text and citations from a single Responses API output item. */
+function collectFromMessageItem(
+  item: unknown,
+  textParts: string[],
+  citations: Citation[],
+): void {
+  if (!isRecord(item) || item.type !== "message") {
+    return;
+  }
+  const content = item.content;
+  if (!Array.isArray(content)) {
+    return;
+  }
+  for (const contentItem of content) {
+    if (!isRecord(contentItem) || contentItem.type !== "output_text") {
+      continue;
+    }
+    const text = asString(contentItem.text);
+    if (text !== undefined) {
+      textParts.push(text);
+    }
+    citations.push(...parseResponsesAnnotations(contentItem.annotations));
+  }
 }

@@ -1,7 +1,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 
-import { buildRequestBody } from "../src/request-builder.js";
+import { buildRequestBody, buildResponsesRequestBody } from "../src/request-builder.js";
 import { ConfigError } from "../src/errors.js";
 import { TEST_CONFIG } from "./helpers.js";
 import type { Config, SearchInput } from "../src/types.js";
@@ -85,5 +85,66 @@ describe("request-builder", () => {
     };
     const body = buildRequestBody(config, { query: "q", model: "from-call" });
     assert.equal(body.model, "from-call");
+  });
+});
+
+describe("request-builder (Responses API)", () => {
+  it("required-only call sends model, input, instructions, tools and omits optional fields", () => {
+    const body = buildResponsesRequestBody(TEST_CONFIG, { query: "hello world" });
+
+    assert.equal(body.model, "test-model");
+    assert.equal(body.input, "hello world");
+    assert.equal(body.instructions, TEST_CONFIG.systemPrompt);
+    assert.equal(body.tools.length, 1);
+    assert.equal(body.tools[0]?.type, "web_search");
+    assert.ok(!("max_output_tokens" in body));
+    assert.ok(!("filters" in (body.tools[0] ?? {})));
+  });
+
+  it("max_tokens maps to max_output_tokens, absent otherwise", () => {
+    const withValue = buildResponsesRequestBody(TEST_CONFIG, { query: "q", max_tokens: 512 });
+    assert.equal(withValue.max_output_tokens, 512);
+
+    const without = buildResponsesRequestBody(TEST_CONFIG, { query: "q" });
+    assert.ok(!("max_output_tokens" in without));
+  });
+
+  it("domains maps to tools[0].filters.allowed_domains, absent otherwise", () => {
+    const withValue = buildResponsesRequestBody(TEST_CONFIG, {
+      query: "q",
+      domains: ["example.com", "docs.rs"],
+    });
+    assert.deepEqual(withValue.tools[0]?.filters?.allowed_domains, ["example.com", "docs.rs"]);
+
+    const without = buildResponsesRequestBody(TEST_CONFIG, { query: "q" });
+    assert.ok(!("filters" in (without.tools[0] ?? {})));
+  });
+
+  it("recency is silently omitted — not present in the Responses API body", () => {
+    const body = buildResponsesRequestBody(TEST_CONFIG, { query: "q", recency: "week" });
+    // recency has no field in the Responses API request
+    assert.ok(!("search_recency_filter" in body));
+    assert.ok(!("recency" in body));
+  });
+
+  it("per-call model overrides the configured default", () => {
+    const body = buildResponsesRequestBody(TEST_CONFIG, { query: "q", model: "override-model" });
+    assert.equal(body.model, "override-model");
+  });
+
+  it("missing both default and per-call model raises a clear ConfigError", () => {
+    const config: Config = {
+      baseUrl: TEST_CONFIG.baseUrl,
+      apiKey: TEST_CONFIG.apiKey,
+      systemPrompt: TEST_CONFIG.systemPrompt,
+    };
+    assert.throws(
+      () => buildResponsesRequestBody(config, { query: "q" }),
+      (error: unknown) => {
+        assert.ok(error instanceof ConfigError);
+        assert.match(error.message, /model/i);
+        return true;
+      },
+    );
   });
 });

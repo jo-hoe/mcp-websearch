@@ -25,12 +25,17 @@ export interface SearchInput {
   readonly model?: string | undefined;
 }
 
+/** API mode: which backend protocol to use. */
+export type ApiMode = "responses" | "chat";
+
 /** Resolved server configuration (from environment). */
 export interface Config {
   readonly baseUrl: string;
   readonly apiKey: string;
   readonly defaultModel?: string;
   readonly systemPrompt: string;
+  /** Defaults to "responses" when absent. */
+  readonly apiMode?: ApiMode;
 }
 
 /** A single chat message in the outbound request. */
@@ -104,4 +109,65 @@ export interface ChatCompletionMessage {
   readonly extensions?: {
     readonly citations?: unknown;
   };
+}
+
+// ---------------------------------------------------------------------------
+// OpenAI Responses API types
+// ---------------------------------------------------------------------------
+
+/** Tool entry for the Responses API request. */
+export interface ResponsesWebSearchTool {
+  readonly type: "web_search";
+  readonly filters?: {
+    readonly allowed_domains?: readonly string[];
+  };
+}
+
+/**
+ * The JSON body POSTed to `{baseUrl}/responses`.
+ * Optional fields are omitted entirely when not provided.
+ */
+export interface ResponsesRequestBody {
+  readonly model: string;
+  readonly input: string;
+  readonly instructions?: string;
+  readonly tools: readonly [ResponsesWebSearchTool];
+  readonly max_output_tokens?: number;
+}
+
+/** A `url_citation` annotation from a Responses API output_text item. */
+export interface ResponsesAnnotation {
+  readonly type: string;
+  readonly url?: unknown;
+  readonly title?: unknown;
+  readonly start_index?: unknown;
+  readonly end_index?: unknown;
+}
+
+/** A content item within a Responses API output message. */
+export interface ResponsesContentItem {
+  readonly type?: string;
+  readonly text?: unknown;
+  readonly annotations?: unknown;
+}
+
+/** An item in the Responses API `output` array. */
+export interface ResponsesOutputItem {
+  readonly type?: string;
+  readonly role?: string;
+  readonly content?: unknown;
+}
+
+/** Token accounting from a Responses API `usage` block. */
+export interface ResponsesUsage {
+  readonly input_tokens?: number;
+  readonly output_tokens?: number;
+  readonly total_tokens?: number;
+}
+
+/** Minimal structural view of the OpenAI Responses API response we rely on. */
+export interface ResponsesResponse {
+  readonly model?: string;
+  readonly output?: unknown;
+  readonly usage?: ResponsesUsage;
 }
