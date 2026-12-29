@@ -119,7 +119,10 @@ and how they handle API key interpolation.
 
 ### Claude Code
 
-Add to `.mcp.json` in your project root (or `~/.claude/mcp.json` for global config):
+Add to `.mcp.json` in your project root (project scope), or run
+`claude mcp add -s user web-search -- npx -y @jo-hoe/mcp-websearch` for a global
+(user-scope) install. The CLI writes user-scope servers to `~/.claude.json`;
+note that `~/.claude/settings.json` is not read for MCP servers.
 
 ```json
 {
