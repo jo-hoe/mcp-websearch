@@ -6,6 +6,7 @@
 [![node](https://img.shields.io/node/v/@jo-hoe/mcp-websearch.svg)](https://www.npmjs.com/package/@jo-hoe/mcp-websearch)
 [![types](https://img.shields.io/npm/types/@jo-hoe/mcp-websearch.svg)](https://www.npmjs.com/package/@jo-hoe/mcp-websearch)
 [![CI](https://github.com/jo-hoe/mcp-websearch/actions/workflows/ci.yml/badge.svg)](https://github.com/jo-hoe/mcp-websearch/actions/workflows/ci.yml)
+[![Coverage Status](https://coveralls.io/repos/github/jo-hoe/mcp-websearch/badge.svg?branch=main)](https://coveralls.io/github/jo-hoe/mcp-websearch?branch=main)
 [![license](https://img.shields.io/npm/l/@jo-hoe/mcp-websearch.svg)](./LICENSE)
 
 Give your AI assistant live web search — no install, one config block.
