@@ -6,21 +6,24 @@ name: Dependabot auto-merge
 # Uses the unprivileged `pull_request` trigger (GitHub's documented pattern for
 # Dependabot auto-merge). Dependabot PRs run with a read-only GITHUB_TOKEN by
 # default; auto-merge works because the repo setting "Allow GitHub Actions to
-# create and approve pull requests" is enabled and the job declares the
-# write permissions below. This workflow never checks out or executes PR head
-# code: there is no `actions/checkout` step, and every step runs trusted
-# base-repo logic against PR metadata only. Real code is built and tested in
-# ci.yml, also under `pull_request`.
+# create and approve pull requests" is enabled and the job below grants itself
+# the needed write scopes. Top-level permissions stay read-only so the elevated
+# token is confined to the single job that needs it. This workflow never checks
+# out or executes PR head code: there is no `actions/checkout` step, and every
+# step runs trusted base-repo logic against PR metadata only. Real code is built
+# and tested in ci.yml, also under `pull_request`.
 on: pull_request
 
 permissions:
-  contents: write
-  pull-requests: write
+  contents: read
 
 jobs:
   auto-merge:
     if: github.event.pull_request.user.login == 'dependabot[bot]'
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
     steps:
       - name: Fetch Dependabot metadata
         id: metadata

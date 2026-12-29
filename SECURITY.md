@@ -104,13 +104,17 @@ sensitive data in error bodies, treat the tool's error text accordingly.
   `security-extended` query pack on every push/PR and weekly.
 - **Supply-chain posture:** OpenSSF Scorecard (`scorecard.yml`) scores the repository weekly and
   publishes results to the Security tab.
-- The Dependabot auto-merge workflow uses `pull_request_target` but does **not** check
+- The Dependabot auto-merge workflow uses the `pull_request` trigger and does **not** check
   out or execute PR code; it only reads update metadata and enables GitHub auto-merge.
   Auto-merge still requires the CI checks to pass — **enable branch protection on `main`
   requiring the CI `build` checks** so this gate is enforced. The workflow file carries a header
-  comment spelling out why the privileged trigger is safe and what must never be added to it.
+  comment spelling out why the trigger is safe and what must never be added to it.
 
-## Reporting
+## Reporting a vulnerability
 
-Please open a private security advisory on the GitHub repository for any suspected
-vulnerability.
+Please report suspected vulnerabilities privately by opening a GitHub Security Advisory at
+<https://github.com/jo-hoe/mcp-websearch/security/advisories/new>. Do not open a public issue
+for a security report.
+
+You can expect an initial acknowledgement within 7 days. Once a fix is available it will be
+released and the advisory published with credit to the reporter unless anonymity is requested.
