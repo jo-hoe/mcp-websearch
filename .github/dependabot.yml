@@ -19,7 +19,21 @@ updates:
     schedule:
       interval: weekly
     groups:
+      # Keep every github/codeql-action/* step on the same version. CodeQL
+      # requires init, analyze, and upload-sarif to match, so they must be
+      # bumped together in one PR, including major updates. Otherwise a split
+      # bump leaves the workflow with a v3/v4 mix that fails to analyze.
+      codeql:
+        patterns:
+          - "github/codeql-action*"
+        update-types:
+          - minor
+          - major
       actions:
+        patterns:
+          - "*"
+        exclude-patterns:
+          - "github/codeql-action*"
         update-types:
           - minor
           - patch
