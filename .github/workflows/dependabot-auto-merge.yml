@@ -3,16 +3,15 @@ name: Dependabot auto-merge
 # Enables GitHub's auto-merge for Dependabot PRs so they merge once the required
 # CI checks pass. Major updates to production dependencies are held for a human.
 #
-# SECURITY — pull_request_target runs in the BASE repo's context with the
-# permissions below, so it is privileged. It is safe ONLY because it never
-# checks out or executes PR head code: there is deliberately no
-# `actions/checkout` step, and every step runs trusted base-repo logic against
-# PR *metadata* only. DO NOT add a checkout of the PR ref, DO NOT run build/test
-# steps here, and DO NOT reference `github.event.pull_request.head.*` in a way
-# that executes it — any of those would expose the write token to fork code.
-# Real code is built and tested in ci.yml under the unprivileged `pull_request`
-# trigger instead.
-on: pull_request_target
+# Uses the unprivileged `pull_request` trigger (GitHub's documented pattern for
+# Dependabot auto-merge). Dependabot PRs run with a read-only GITHUB_TOKEN by
+# default; auto-merge works because the repo setting "Allow GitHub Actions to
+# create and approve pull requests" is enabled and the job declares the
+# write permissions below. This workflow never checks out or executes PR head
+# code: there is no `actions/checkout` step, and every step runs trusted
+# base-repo logic against PR metadata only. Real code is built and tested in
+# ci.yml, also under `pull_request`.
+on: pull_request
 
 permissions:
   contents: write
@@ -20,7 +19,7 @@ permissions:
 
 jobs:
   auto-merge:
-    if: github.actor == 'dependabot[bot]'
+    if: github.event.pull_request.user.login == 'dependabot[bot]'
     runs-on: ubuntu-latest
     steps:
       - name: Fetch Dependabot metadata
